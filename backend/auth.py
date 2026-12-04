@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import os
 import secrets
+import time
 from typing import Optional
 
 from fastapi import HTTPException, Request
@@ -12,6 +13,8 @@ from database import get_db
 AUTH_PASSWORD = os.environ.get("AUTH_PASSWORD", "changeme")
 DEFAULT_ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 PASSWORD_ITERATIONS = 210_000
+SESSION_TTL_SECONDS = int(os.environ.get("SESSION_TTL_SECONDS", str(30 * 24 * 60 * 60)))
+SESSION_SECRET = os.environ.get("SESSION_SECRET") or AUTH_PASSWORD
 
 
 def hash_password(password: str) -> str:
@@ -76,11 +79,61 @@ def authenticate_user(username: str, password: str) -> Optional[dict]:
         db.close()
 
 
+def get_user_by_username(username: str) -> Optional[dict]:
+    db = get_db()
+    try:
+        row = db.execute(
+            """SELECT id, username, display_name, role, active
+               FROM users WHERE username = ?""",
+            (username,),
+        ).fetchone()
+        if not row or not row["active"]:
+            return None
+        return {
+            "id": row["id"],
+            "username": row["username"],
+            "display_name": row["display_name"],
+            "role": row["role"],
+        }
+    finally:
+        db.close()
+
+
+def create_session_token(username: str, expires_at: int | None = None) -> str:
+    expires_at = expires_at or int(time.time()) + SESSION_TTL_SECONDS
+    payload = f"{username}|{expires_at}"
+    signature = hmac.new(
+        SESSION_SECRET.encode("utf-8"),
+        payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    token = f"{payload}|{signature}"
+    return base64.urlsafe_b64encode(token.encode("utf-8")).decode("ascii")
+
+
+def verify_session_token(token: str) -> Optional[dict]:
+    try:
+        raw = base64.urlsafe_b64decode(token.encode("ascii")).decode("utf-8")
+        username, expires_at_raw, signature = raw.rsplit("|", 2)
+        payload = f"{username}|{expires_at_raw}"
+        expected = hmac.new(
+            SESSION_SECRET.encode("utf-8"),
+            payload.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            return None
+        if int(expires_at_raw) < int(time.time()):
+            return None
+        return get_user_by_username(username)
+    except Exception:
+        return None
+
+
 def verify_auth(request: Request):
     session = request.cookies.get("session")
-    if session and ":" in session:
-        username, password = session.split(":", 1)
-        user = authenticate_user(username, password)
+    if session:
+        user = verify_session_token(session)
         if user:
             return user
 

@@ -28,3 +28,22 @@ The first admin account is seeded as `admin` using `AUTH_PASSWORD`.
 | `WEATHER_PAST_DAYS` | `30` | Number of past weather days to keep refreshing |
 | `WEATHER_FORECAST_DAYS` | `5` | Number of forecast days to fetch |
 | `WIND_THRESHOLD_KT` | `14` | Wind threshold for kite-day dashboard summaries |
+| `CASE_CODE_PREFIX` | `KRT` | Prefix for request codes such as `KRT-2026-0001` |
+| `GESTIA_EMAIL` | empty | Optional recipient prefilled by the “Outlook” button |
+| `OUTLOOK_CLIENT_ID` | empty | Microsoft Entra application client ID |
+| `OUTLOOK_CLIENT_SECRET` | empty | Microsoft Entra application secret (server-side only) |
+| `OUTLOOK_TENANT` | `consumers` | `consumers` for Outlook.com personal accounts |
+| `OUTLOOK_REDIRECT_URI` | empty | Public HTTPS callback, for example `https://home.example/api/outlook/callback` |
+| `OUTLOOK_FOLDER` | `_WM_Krotka12` | Outlook folder monitored for Krotka messages |
+| `OUTLOOK_INCLUDE_SENT` | `1` | Also inspect Sent Items for outgoing coded messages |
+| `OUTLOOK_SYNC_INTERVAL_MINUTES` | `5` | Background sync interval |
+| `OUTLOOK_TOKEN_KEY` | derived from session secret | Optional Fernet key used to encrypt per-user refresh tokens |
+
+## Outlook and request codes
+
+Each new request receives a stable code such as `KRT-2026-0001`. The request page
+can open an Outlook draft with a subject like `[#KRT-2026-0001] Parking – ...`.
+Incoming and outgoing messages are linked by this code; messages without a code
+are deliberately ignored by the synchronizer. Outlook authorization is stored
+per application user, so each person can connect a different mailbox while the
+Microsoft OAuth application settings remain shared.

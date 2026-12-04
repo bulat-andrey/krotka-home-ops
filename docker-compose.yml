@@ -13,6 +13,16 @@ services:
       DB_PATH: ${DB_PATH:-/data/krotka.db}
       LATITUDE: ${LATITUDE:-52.2297}
       LONGITUDE: ${LONGITUDE:-21.0122}
+      GESTIA_EMAIL: ${GESTIA_EMAIL:-}
+      CASE_CODE_PREFIX: ${CASE_CODE_PREFIX:-KRT}
+      OUTLOOK_CLIENT_ID: ${OUTLOOK_CLIENT_ID:-}
+      OUTLOOK_CLIENT_SECRET: ${OUTLOOK_CLIENT_SECRET:-}
+      OUTLOOK_TENANT: ${OUTLOOK_TENANT:-consumers}
+      OUTLOOK_REDIRECT_URI: ${OUTLOOK_REDIRECT_URI:-}
+      OUTLOOK_FOLDER: ${OUTLOOK_FOLDER:-_WM_Krotka12}
+      OUTLOOK_INCLUDE_SENT: ${OUTLOOK_INCLUDE_SENT:-1}
+      OUTLOOK_SYNC_INTERVAL_MINUTES: ${OUTLOOK_SYNC_INTERVAL_MINUTES:-5}
+      OUTLOOK_TOKEN_KEY: ${OUTLOOK_TOKEN_KEY:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 
 from auth import verify_auth
 from database import get_db
+from recommendations import ensure_recommendations_for_today
 
 router = APIRouter(dependencies=[Depends(verify_auth)])
 
@@ -15,6 +16,7 @@ WIND_THRESHOLD_KT = float(os.environ.get("WIND_THRESHOLD_KT", "14"))
 
 @router.get("/api/dashboard")
 def dashboard():
+    ensure_recommendations_for_today()
     db = get_db()
     today = date.today()
     today_str = today.isoformat()
@@ -22,9 +24,25 @@ def dashboard():
     # Recommendations: today's per zone
     recs = db.execute(
         """SELECT r.status, r.reason, z.code as zone_code, z.name as zone_name
-                  , z.type as zone_type
+                  , z.type as zone_type, z.sun_exposure as sun_exposure
            FROM recommendations r JOIN zones z ON r.zone_id = z.id
-           WHERE r.date = ? AND z.active = 1""",
+           WHERE r.date = ? AND z.active = 1
+           ORDER BY
+               CASE r.status
+                   WHEN 'Полить сегодня' THEN 0
+                   WHEN 'Можно подождать' THEN 1
+                   ELSE 2
+               END,
+               CASE z.type
+                   WHEN 'bushes' THEN 0
+                   WHEN 'hedge' THEN 1
+                   WHEN 'tree' THEN 2
+                   WHEN 'new_plants' THEN 3
+                   WHEN 'lawn' THEN 4
+                   ELSE 5
+               END,
+               COALESCE(z.code, z.name),
+               z.name""",
         (today_str,),
     ).fetchall()
     recommendations = [dict(r) for r in recs]

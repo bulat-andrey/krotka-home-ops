@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from auth import verify_auth
 from database import get_db
+from recommendations import generate_recommendations
 
 router = APIRouter(dependencies=[Depends(verify_auth)])
 
@@ -115,18 +116,21 @@ def deactivate_zone(zone_id: int):
 @router.post("/api/watering")
 def log_watering(event: dict):
     conn = get_db()
-    conn.execute(
-        "INSERT INTO watering_events (zone_id, date, duration_min, method, notes) VALUES (?, ?, ?, ?, ?)",
-        (
-            event["zone_id"],
-            event.get("date", date.today().isoformat()),
-            event.get("duration_minutes"),
-            event.get("method"),
-            event.get("notes"),
-        ),
-    )
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute(
+            "INSERT INTO watering_events (zone_id, date, duration_min, method, notes) VALUES (?, ?, ?, ?, ?)",
+            (
+                event["zone_id"],
+                event.get("date", date.today().isoformat()),
+                event.get("duration_minutes"),
+                event.get("method"),
+                event.get("notes"),
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    generate_recommendations()
     return {"ok": True}
 
 
@@ -184,17 +188,21 @@ def get_watering(watering_id: int):
 def update_watering(watering_id: int, event: WateringEvent):
     conn = get_db()
     try:
-        conn.execute(
+        cur = conn.execute(
             "UPDATE watering_events SET zone_id = ?, date = ?, duration_min = ?, method = ?, notes = ? WHERE id = ?",
             (event.zone_id, event.date, event.duration_min, event.method, event.notes, watering_id),
         )
         conn.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Watering event not found")
         row = conn.execute("SELECT * FROM watering_events WHERE id = ?", (watering_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Watering event not found")
-        return dict(row)
+        result = dict(row)
     finally:
         conn.close()
+    generate_recommendations()
+    return result
 
 
 @router.delete("/api/watering/{watering_id}")
@@ -205,6 +213,7 @@ def delete_watering(watering_id: int):
         conn.commit()
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Watering event not found")
-        return {"ok": True}
     finally:
         conn.close()
+    generate_recommendations()
+    return {"ok": True}

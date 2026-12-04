@@ -73,6 +73,20 @@ def generate_recommendations():
     conn.close()
 
 
+def ensure_recommendations_for_today():
+    conn = get_db()
+    try:
+        today_str = date.today().isoformat()
+        row = conn.execute(
+            "SELECT COUNT(*) as cnt FROM recommendations WHERE date = ?",
+            (today_str,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row or not row["cnt"]:
+        generate_recommendations()
+
+
 def _rain_sum(conn, start: date, end: date) -> float:
     row = conn.execute(
         """SELECT COALESCE(SUM(rain_mm), 0) as total
@@ -113,7 +127,7 @@ def _decide(
     if forecast_48h >= rules["forecast_skip"]:
         return (
             STATUS_SKIP,
-            f"ожидается дождь; {last_water_text}; порог зоны {rules['forecast_skip']} мм",
+            f"ожидается дождь; {last_water_text}; порог осадков зоны {rules['forecast_skip']} мм",
         )
 
     if rain_3d >= rules["recent_rain_ok"]:
@@ -122,7 +136,7 @@ def _decide(
     if effective_days_since < dry_after:
         return (
             STATUS_WAIT,
-            f"{last_water_text}; порог для зоны сейчас {dry_after} дн.",
+            f"{last_water_text}; минимальный интервал зоны {dry_after} дн.",
         )
 
     if forecast_48h >= 2 and effective_days_since <= dry_after + 1:
