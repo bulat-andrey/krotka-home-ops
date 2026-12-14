@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import time
 from typing import Optional
@@ -130,12 +131,40 @@ def verify_session_token(token: str) -> Optional[dict]:
         return None
 
 
+def _enforce_mcp_route(request: Request, user: dict):
+    if user.get("role") != "mcp":
+        return user
+
+    path = request.url.path
+    method = request.method.upper()
+    allowed = (
+        method == "GET" and path in {
+            "/api/requests",
+        }
+    ) or (
+        method == "GET"
+        and path == "/api/emails"
+        and request.query_params.get("request_id")
+    ) or (
+        method == "GET"
+        and re.fullmatch(r"/api/requests/\d+/mail-draft", path) is not None
+    ) or (
+        method == "POST" and path in {"/api/requests", "/api/emails"}
+    ) or (
+        method == "PUT"
+        and re.fullmatch(r"/api/requests/\d+", path) is not None
+    )
+    if not allowed:
+        raise HTTPException(status_code=403, detail="MCP account is not allowed on this route")
+    return user
+
+
 def verify_auth(request: Request):
     session = request.cookies.get("session")
     if session:
         user = verify_session_token(session)
         if user:
-            return user
+            return _enforce_mcp_route(request, user)
 
     auth = request.headers.get("Authorization", "")
     if auth.startswith("Basic "):
@@ -144,7 +173,9 @@ def verify_auth(request: Request):
             username, password = decoded.split(":", 1)
             user = authenticate_user(username, password)
             if user:
-                return user
+                return _enforce_mcp_route(request, user)
+        except HTTPException:
+            raise
         except Exception:
             pass
     raise HTTPException(status_code=401, detail="Unauthorized")

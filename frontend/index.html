@@ -173,7 +173,7 @@ const I18N = {
         requests: {new:'Новая заявка', list:'Список', status:'Статус', all:'Все', created:'Создана', noMatches:'Нет заявок с таким статусом', compose:'Подготовить письмо', correspondence:'Переписка', openMail:'Открыть почту', markSent:'Отметить отправленным', missingRecipient:'Укажите адрес Gestia в Outlook.', dateForDate:'Получить дату до', ecd:'Ожидаемое завершение',copyReport:'Скопировать статусный отчёт',reportCopied:'Отчёт скопирован. Его можно вставить в письмо.'},
         assets: {tab:'Системы', title:'Реестр систем', new:'Добавить систему', edit:'Изменить', code:'Код системы', name:'Название', location:'Место', manufacturer:'Производитель', model:'Модель привода / оборудования', serial_number:'Серийный номер', installation_year:'Год монтажа', service_contact:'Сервис и контакт', last_service_at:'Последнее ТО', last_repair_at:'Последний ремонт', notes:'Заметки и документы'},
         contractors: {tab:'Подрядчики', title:'Подрядчики и контакты', new:'Добавить компанию', edit:'Изменить', email:'Эл. почта', phone:'Телефон', website:'Сайт', specialty:'Специализация', relationship_status:'Статус отношений', notes:'Заметки', history:'История переписки', noHistory:'Писем по этому адресу пока нет', save:'Сохранить'},
-        users: {new:'Новый пользователь', list:'Список', member:'Участник', admin:'Админ'}
+        users: {new:'Новый пользователь', list:'Список', member:'Участник', admin:'Админ', mcp:'Сервис MCP'}
     },
     pl: {
         appTitle: 'Krotka Home Ops',
@@ -209,7 +209,7 @@ const I18N = {
         requests: {new:'Nowe zgłoszenie', list:'Lista', status:'Status', all:'Wszystkie', created:'Utworzono', noMatches:'Brak zgłoszeń o tym statusie', compose:'Przygotuj wiadomość', correspondence:'Korespondencja', openMail:'Otwórz pocztę', markSent:'Oznacz jako wysłane', missingRecipient:'Wpisz adres Gestii w Outlooku.', dateForDate:'Ustalić termin do', ecd:'Planowane zakończenie',copyReport:'Kopiuj raport statusu',reportCopied:'Raport skopiowano. Możesz wkleić go do wiadomości.'},
         assets: {tab:'Instalacje', title:'Rejestr urządzeń i instalacji', new:'Dodaj urządzenie lub instalację', edit:'Edytuj', code:'Kod', name:'Nazwa', location:'Lokalizacja', manufacturer:'Producent', model:'Model napędu / urządzenia', serial_number:'Numer seryjny', installation_year:'Rok montażu', service_contact:'Serwis i kontakt', last_service_at:'Ostatni przegląd', last_repair_at:'Ostatnia naprawa', notes:'Notatki i dokumenty'},
         contractors: {tab:'Wykonawcy', title:'Wykonawcy i kontakty', new:'Dodaj firmę', edit:'Edytuj', email:'E-mail', phone:'Telefon', website:'Strona', specialty:'Zakres usług', relationship_status:'Status współpracy', notes:'Notatki', history:'Historia korespondencji', noHistory:'Brak wiadomości z tym adresem', save:'Zapisz'},
-        users: {new:'Nowy użytkownik', list:'Lista', member:'Uczestnik', admin:'Admin'}
+        users: {new:'Nowy użytkownik', list:'Lista', member:'Uczestnik', admin:'Admin', mcp:'Usługa MCP'}
     }
 };
 
@@ -1431,11 +1431,11 @@ async function renderUsers() {
     h += '<div class="form-group"><label>' + t('labels.username') + '</label><input id="u-username" autocomplete="off"></div>';
     h += '<div class="form-group"><label>' + t('labels.displayName') + '</label><input id="u-display" autocomplete="off"></div>';
     h += '<div class="form-group"><label>' + t('labels.password') + '</label><input type="password" id="u-password" autocomplete="new-password"></div>';
-    h += '<div class="form-group"><label>' + t('labels.role') + '</label><select id="u-role"><option value="member">' + t('users.member') + '</option><option value="admin">' + t('users.admin') + '</option></select></div>';
+    h += '<div class="form-group"><label>' + t('labels.role') + '</label><select id="u-role"><option value="member">' + t('users.member') + '</option><option value="admin">' + t('users.admin') + '</option><option value="mcp">' + t('users.mcp') + '</option></select></div>';
     h += '<button onclick="submitUser()">' + t('actions.create') + '</button><p id="u-error" class="hidden" style="color:red;margin-top:8px;font-size:14px;"></p></div>';
     h += '<div class="card"><h3>' + t('users.list') + '</h3>';
     list.forEach(u => {
-        const role = u.role === 'admin' ? t('users.admin') : t('users.member');
+        const role = u.role === 'admin' ? t('users.admin') : u.role === 'mcp' ? t('users.mcp') : t('users.member');
         const cls = u.role === 'admin' ? 'badge-blue' : 'badge-gray';
         h += '<div class="list-item"><b>' + esc(u.username) + '</b> <span class="badge ' + cls + '">' + role + '</span><br><small>' + esc(u.display_name || '') + (u.active ? '' : ' | ' + (LANG === 'pl' ? 'wyłączony' : 'отключен')) + '</small><br>';
         h += '<button style="padding:4px 8px;font-size:12px;min-height:auto;margin-top:6px;" onclick="toggleUserEditor(' + u.id + ')">&#9998;</button></div>';
@@ -1444,7 +1444,7 @@ async function renderUsers() {
             h += '<div class="form-group"><label>' + t('labels.username') + '</label><input id="eu-username" value="' + esc(u.username) + '"></div>';
             h += '<div class="form-group"><label>' + t('labels.displayName') + '</label><input id="eu-display" value="' + esc(u.display_name || '') + '"></div>';
             h += '<div class="form-group"><label>' + t('labels.password') + '</label><input type="password" id="eu-password" placeholder="' + (LANG === 'pl' ? 'zostaw puste bez zmian' : 'оставьте пустым, чтобы не менять') + '"></div>';
-            h += '<div class="form-group"><label>' + t('labels.role') + '</label><select id="eu-role"><option value="member"' + (u.role === 'member' ? ' selected' : '') + '>' + t('users.member') + '</option><option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>' + t('users.admin') + '</option></select></div>';
+            h += '<div class="form-group"><label>' + t('labels.role') + '</label><select id="eu-role"><option value="member"' + (u.role === 'member' ? ' selected' : '') + '>' + t('users.member') + '</option><option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>' + t('users.admin') + '</option><option value="mcp"' + (u.role === 'mcp' ? ' selected' : '') + '>' + t('users.mcp') + '</option></select></div>';
             h += '<div class="form-group"><label>' + t('labels.active') + '</label><select id="eu-active"><option value="1"' + (u.active ? ' selected' : '') + '>' + t('yes') + '</option><option value="0"' + (!u.active ? ' selected' : '') + '>' + t('no') + '</option></select></div>';
             h += '<button onclick="saveUser(' + u.id + ')" style="margin-right:8px;">' + t('actions.save') + '</button>';
             h += '<button onclick="toggleUserActive(' + u.id + ',' + (u.active ? '0' : '1') + ')" style="background:#777;margin-right:8px;">' + (u.active ? t('actions.disable') : t('actions.enable')) + '</button>';

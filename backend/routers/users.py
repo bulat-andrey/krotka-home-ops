@@ -11,14 +11,14 @@ class UserCreate(BaseModel):
     username: str = Field(min_length=2, max_length=40)
     password: str = Field(min_length=8, max_length=200)
     display_name: str | None = Field(default=None, max_length=80)
-    role: str = Field(default="member", pattern="^(admin|member)$")
+    role: str = Field(default="member", pattern="^(admin|member|mcp)$")
 
 
 class UserUpdate(BaseModel):
     username: str | None = Field(default=None, min_length=2, max_length=40)
     password: str | None = Field(default=None, min_length=8, max_length=200)
     display_name: str | None = Field(default=None, max_length=80)
-    role: str | None = Field(default=None, pattern="^(admin|member)$")
+    role: str | None = Field(default=None, pattern="^(admin|member|mcp)$")
     active: bool | None = None
 
 

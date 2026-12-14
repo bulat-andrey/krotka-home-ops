@@ -1,6 +1,17 @@
 krotka.46.225.65.120.sslip.io {
     encode zstd gzip
-    reverse_proxy app:8000
+
+    handle /.well-known/oauth-protected-resource/mcp {
+        reverse_proxy mcp:8000
+    }
+
+    handle /mcp /mcp/* {
+        reverse_proxy mcp:8000
+    }
+
+    handle {
+        reverse_proxy app:8000
+    }
 }
 
 study.46.225.65.120.sslip.io {
