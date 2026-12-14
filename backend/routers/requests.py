@@ -45,7 +45,7 @@ def list_contractors():
                    FROM emails e LEFT JOIN requests r ON r.id=e.request_id
                    WHERE lower(COALESCE(e.sender,'')) LIKE ? OR lower(COALESCE(e.recipient,'')) LIKE ?\n                      OR lower(COALESCE(e.body,'')) LIKE ?
                    ORDER BY e.sent_at DESC,e.id DESC""",
-                (f"%{address}%",f"%{address}%")
+                (f"%{address}%",f"%{address}%",f"%{address}%")
             ).fetchall()] if address else []
             result.append(item)
         return result
